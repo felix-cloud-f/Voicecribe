@@ -1,0 +1,46 @@
+name: Build VoiceScribe APK from zip
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip the project
+        run: |
+          unzip -q voicescribe-v2.zip -d build
+          ls build/voicescribe
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Copy the web app into the Android project
+        working-directory: build/voicescribe
+        run: |
+          A=android/app/src/main
+          mkdir -p $A/assets $A/res/mipmap-xxxhdpi
+          cp index.html style.css app.js manifest.webmanifest $A/assets/
+          cp -r icons $A/assets/icons
+          cp icons/icon-192.png $A/res/mipmap-xxxhdpi/ic_launcher.png
+
+      - name: Build debug APK
+        working-directory: build/voicescribe/android
+        run: gradle assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VoiceScribe-APK
+          path: build/voicescribe/android/app/build/outputs/apk/debug/app-debug.apk
